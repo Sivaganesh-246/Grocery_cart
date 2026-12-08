@@ -1,0 +1,36 @@
+.cart-page { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+.cart-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.5rem; align-items: start; }
+.cart-items { display: flex; flex-direction: column; gap: 0.75rem; }
+.cart-item {
+  display: flex; align-items: center; gap: 1rem; padding: 1rem;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md);
+}
+.cart-emoji { font-size: 2rem; width: 48px; text-align: center; }
+.cart-item-info { flex: 1; min-width: 0; }
+.cart-item-name { font-weight: 600; }
+.cart-item-price, .cart-subtotal { color: var(--text-muted); font-size: 0.8rem; }
+.cart-controls { display: flex; align-items: center; gap: 0.85rem; }
+.cart-qty { display: flex; align-items: center; gap: 0.5rem; }
+.qty-btn2, .remove-btn {
+  border: 1px solid var(--border); background: var(--bg); color: var(--text-primary);
+  border-radius: 6px; cursor: pointer; min-width: 30px; min-height: 30px;
+}
+.remove-btn { color: var(--danger); font-size: 1.2rem; }
+.cart-summary-card {
+  position: sticky; top: 1rem; background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 1.25rem;
+}
+.cart-summary-card h3 { margin-bottom: 1rem; }
+.sum-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; color: var(--text-secondary); }
+.total-row { border-top: 1px solid var(--border); margin-top: 0.4rem; padding-top: 1rem; color: var(--text-primary); font-weight: 700; }
+.cart-success { max-width: 620px; margin: 5rem auto; padding: 2rem; text-align: center; }
+.success-icon { font-size: 4rem; margin-bottom: 1rem; }
+.cart-success p { margin: 1rem 0; color: var(--text-secondary); line-height: 1.6; }
+.order-id-box { margin: 1.25rem auto; padding: 0.9rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-card); }
+.cart-success-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 1rem; }
+@media (max-width: 760px) {
+  .cart-page { padding: 1rem; }
+  .cart-layout { grid-template-columns: 1fr; }
+  .cart-controls { flex-wrap: wrap; justify-content: flex-end; }
+  .cart-summary-card { position: static; }
+}
