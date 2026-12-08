@@ -1,39 +1,17 @@
 require('dotenv').config();
-const express   = require('express');
-const cors      = require('cors');
+
+const app = require('./app');
 const { connectDatabases } = require('./database');
 
-const productRoutes = require('./routes/products');
-const adminRoutes   = require('./routes/admin');
-const customerRoutes = require('./routes/customers');
-const orderRoutes   = require('./routes/orders');
-const reviewRoutes  = require('./routes/reviews');
-
-const app  = express();
 const PORT = process.env.PORT || 3001;
-const MONGODB_URI = process.env.MONGODB_URI;
 
-if (!MONGODB_URI || MONGODB_URI.includes('<') || MONGODB_URI.includes('>')) {
-  console.error('❌  Set MONGODB_URI in backend/.env to your MongoDB Atlas connection string.');
-  process.exit(1);
-}
+async function initializeDatabase() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri || uri.includes('<') || uri.includes('>')) {
+    throw new Error('Set MONGODB_URI in backend/.env to your MongoDB Atlas connection string.');
+  }
 
-// ── Middleware ─────────────────────────────────────────────
-app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
-app.use(express.json({ limit: '7mb' }));
-
-// ── Routes ────────────────────────────────────────────────
-app.use('/api/admin', adminRoutes);
-app.use('/api/customers', customerRoutes);
-app.use('/api/products', productRoutes);
-app.use('/api/orders',   orderRoutes);
-app.use('/api/reviews',  reviewRoutes);
-
-// ── Health check ──────────────────────────────────────────
-app.get('/api/health', (req, res) => res.json({ status: 'ok', time: new Date() }));
-
-async function startServer() {
-  await connectDatabases(MONGODB_URI);
+  await connectDatabases(uri);
   console.log('✅  Connected to MongoDB Atlas databases');
 
   const Product = require('./models/Product');
@@ -43,11 +21,18 @@ async function startServer() {
     await Product.insertMany(SEED);
     console.log(`🌱  Seeded ${SEED.length} products into MongoDB`);
   }
-
-  app.listen(PORT, () => console.log(`🚀  Backend running at http://localhost:${PORT}`));
 }
 
-startServer().catch(err => {
-  console.error('❌  MongoDB connection error:', err.message);
-  process.exit(1);
-});
+async function startServer() {
+  await initializeDatabase();
+  return app.listen(PORT, () => console.log(`🚀  Backend running at http://localhost:${PORT}`));
+}
+
+if (require.main === module) {
+  startServer().catch(err => {
+    console.error('❌  MongoDB connection error:', err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { app, initializeDatabase, startServer };
