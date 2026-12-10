@@ -14,6 +14,7 @@ export const identifyCustomer = (name, phone) => api.post('/customers/identify',
 
 // ── Products ──────────────────────────────────────────────
 export const getProducts  = (params) => api.get('/products', { params });
+export const getProductCategories = () => api.get('/products/categories');
 export const getProduct   = (id)     => api.get(`/products/${id}`);
 export const getProductImageUrl = (id) => `${API_BASE_URL}/products/${encodeURIComponent(id)}/image`;
 export const createProduct= (data)   => api.post('/products', data);

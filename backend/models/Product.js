@@ -3,7 +3,7 @@ const { databases } = require('../database');
 
 const productSchema = new mongoose.Schema({
   name:         { type: String, required: true, trim: true },
-  category:     { type: String, required: true, enum: ['vegetables','fruits','dairy','bakery','pantry','beverages'] },
+  category:     { type: String, required: true, trim: true, lowercase: true, minlength: 1, maxlength: 60 },
   price:        { type: Number, required: true, min: 0 },
   unit:         { type: String, default: 'kg' },
   stock:        { type: Number, required: true, min: 0, default: 0 },

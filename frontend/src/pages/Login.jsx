@@ -23,7 +23,11 @@ export default function Login() {
     try {
       const { data } = await identifyCustomer(guestName.trim(), guestPhone.trim());
       login({ customerId: data.customerId, name: data.name, phone: data.phone, type: 'guest' });
-      toast.success(`Welcome, ${data.name}! Your customer ID is ${data.customerId}.`);
+      toast.success(
+        data.returning
+          ? `Welcome back, ${data.name}! Signed in with your saved profile (${data.customerId}).`
+          : `Welcome, ${data.name}! Your profile is saved (${data.customerId}).`,
+      );
       navigate('/products');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Could not create or find your customer profile.');
@@ -66,8 +70,8 @@ export default function Login() {
           {/* Guest */}
           <form className="login-card guest-card animate-fadeup" onSubmit={handleGuest}>
             <div className="card-icon">👤</div>
-            <h2>Guest Access</h2>
-            <p>Browse products, add to cart &amp; place orders without registration</p>
+            <h2>Customer Login</h2>
+            <p>Sign in with your name and contact number — your profile is saved so you can sign back in later.</p>
             <input
               className="input-field"
               type="text"
@@ -79,13 +83,13 @@ export default function Login() {
             <input
               className="input-field"
               type="tel"
-              placeholder="Phone number with country code *"
+              placeholder="Contact number with country code *"
               value={guestPhone}
               onChange={e => setGuestPhone(e.target.value)}
               required
             />
             <button className="btn btn-primary btn-full" type="submit" disabled={guestLoading}>
-              {guestLoading ? 'Signing in…' : 'Continue as Guest'}
+              {guestLoading ? 'Signing in…' : 'Continue'}
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
             </button>
           </form>

@@ -65,10 +65,20 @@ router.get('/', async (req, res) => {
   try {
     const { category, search } = req.query;
     const query = {};
-    if (category && category !== 'all') query.category = category;
+    if (category && category !== 'all') query.category = String(category).trim().toLowerCase();
     if (search) query.name = { $regex: search, $options: 'i' };
     const products = await Product.find(query).sort({ createdAt: -1 });
     res.json(products);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// GET distinct product categories
+router.get('/categories', async (req, res) => {
+  try {
+    const categories = await Product.distinct('category');
+    res.json(categories.filter(Boolean).sort());
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

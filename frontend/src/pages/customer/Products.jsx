@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
-import { getProductImageUrl, getProducts } from '../../api/api';
+import { getProductCategories, getProductImageUrl, getProducts } from '../../api/api';
 import toast from 'react-hot-toast';
 import './Products.css';
 
-const CATEGORIES = [
+const DEFAULT_CATEGORIES = [
   { key:'all',        label:'🌟 All' },
   { key:'vegetables', label:'🥦 Vegetables' },
   { key:'fruits',     label:'🍎 Fruits' },
@@ -13,6 +13,16 @@ const CATEGORIES = [
   { key:'pantry',     label:'🥫 Pantry' },
   { key:'beverages',  label:'🧃 Beverages' },
 ];
+const DEFAULT_CATEGORY_KEYS = new Set(DEFAULT_CATEGORIES.map(c => c.key));
+
+function formatCustomCategory(key) {
+  const title = key
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+  return `🏷️ ${title}`;
+}
 
 function avLabel(av) {
   return av === 'available' ? 'In Stock' : av === 'limited' ? 'Limited' : 'Out of Stock';
@@ -21,9 +31,25 @@ function avLabel(av) {
 export default function Products() {
   const { cart, addToCart, updateQty } = useApp();
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [loading,  setLoading]  = useState(true);
   const [category, setCategory] = useState('all');
   const [search,   setSearch]   = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getProductCategories()
+      .then(({ data }) => {
+        if (!active || !Array.isArray(data)) return;
+        const custom = data
+          .map(item => String(item || '').trim().toLowerCase())
+          .filter(item => item && !DEFAULT_CATEGORY_KEYS.has(item))
+          .map(key => ({ key, label: formatCustomCategory(key) }));
+        setCategories([...DEFAULT_CATEGORIES, ...custom]);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
@@ -72,7 +98,7 @@ export default function Products() {
       <div className="section-content">
         {/* Category filters */}
         <div className="cat-filters">
-          {CATEGORIES.map(c => (
+          {categories.map(c => (
             <button
               key={c.key}
               className={`cat-btn ${category === c.key ? 'active' : ''}`}

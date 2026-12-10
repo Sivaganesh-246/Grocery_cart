@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { createProduct, getProductImageUrl, getProducts, updateProduct } from '../../api/api';
+import { createProduct, deleteProduct, getProductImageUrl, getProducts, updateProduct } from '../../api/api';
 import { useApp } from '../../context/AppContext';
 import './AdminProducts.css';
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const PRODUCT_CATEGORIES = ['vegetables', 'fruits', 'dairy', 'bakery', 'pantry', 'beverages'];
+const DEFAULT_CATEGORIES = ['vegetables', 'fruits', 'dairy', 'bakery', 'pantry', 'beverages'];
+const CUSTOM_CATEGORY_OPTION = '__custom__';
 const NEW_PRODUCT = {
   name: '',
   category: 'vegetables',
+  customCategory: '',
   price: '',
   unit: 'kg',
   stock: 0,
@@ -18,6 +20,14 @@ const NEW_PRODUCT = {
   emoji: '🛒',
   description: '',
 };
+
+function formatCategoryLabel(category) {
+  return String(category || '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
 
 function readImage(file) {
   return new Promise((resolve, reject) => {
@@ -39,6 +49,13 @@ export default function AdminProducts() {
   const [imageData, setImageData] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const categoryOptions = Array.from(new Set([
+    ...DEFAULT_CATEGORIES,
+    ...products.map(product => String(product.category || '').trim().toLowerCase()).filter(Boolean),
+  ]));
 
   const selectedProduct = products.find(product => product._id === selectedId);
   const productForm = isCreating
@@ -49,6 +66,8 @@ export default function AdminProducts() {
         ? {
           productId: selectedId,
           name: selectedProduct.name,
+          category: selectedProduct.category || 'vegetables',
+          customCategory: '',
           price: selectedProduct.price,
           stock: selectedProduct.stock,
           availability: selectedProduct.availability,
@@ -126,18 +145,38 @@ export default function AdminProducts() {
       return;
     }
 
+    const resolvedCategory = (
+      productForm.category === CUSTOM_CATEGORY_OPTION
+        ? productForm.customCategory
+        : productForm.category
+    ).trim().toLowerCase();
+    if (!resolvedCategory) {
+      toast.error('Category is required.');
+      return;
+    }
+
     setSaving(true);
     try {
-      const fields = { ...productForm, name, price: priceValue, stock: stockValue };
+      const fields = {
+        name,
+        category: resolvedCategory,
+        price: priceValue,
+        unit: productForm.unit,
+        stock: stockValue,
+        availability: productForm.availability,
+        emoji: productForm.emoji,
+        description: (productForm.description || '').trim(),
+      };
       if (imageData) fields.imageData = imageData;
       const { data } = isCreating
         ? await createProduct(fields)
         : await updateProduct(selectedProduct._id, {
           name,
+          category: resolvedCategory,
           price: priceValue,
           stock: stockValue,
           availability: productForm.availability,
-          description: productForm.description.trim(),
+          description: (productForm.description || '').trim(),
           ...(imageData ? { imageData } : {}),
         });
 
@@ -151,12 +190,15 @@ export default function AdminProducts() {
       setFormValues({
         productId: data._id,
         name: data.name,
+        category: data.category,
+        customCategory: '',
         price: data.price,
         stock: data.stock,
         availability: data.availability,
         description: data.description || '',
       });
       setImageData('');
+      setConfirmDelete(false);
       if (fileInput.current) fileInput.current.value = '';
       toast.success(isCreating ? `${data.name} added.` : `${data.name} updated.`);
     } catch (error) {
@@ -166,11 +208,33 @@ export default function AdminProducts() {
     }
   }
 
+  async function handleDelete() {
+    if (!selectedProduct) return;
+
+    setDeleting(true);
+    try {
+      await deleteProduct(selectedProduct._id);
+      const remaining = products.filter(product => product._id !== selectedProduct._id);
+      setProducts(remaining);
+      setSelectedId(remaining[0]?._id || '');
+      setFormValues(null);
+      setImageData('');
+      setConfirmDelete(false);
+      if (fileInput.current) fileInput.current.value = '';
+      toast.success(`${selectedProduct.name} deleted.`);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not delete the product.');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   function startNewProduct() {
     setSelectedId('');
     setIsCreating(true);
     setFormValues({ ...NEW_PRODUCT });
     setImageData('');
+    setConfirmDelete(false);
     if (fileInput.current) fileInput.current.value = '';
   }
 
@@ -211,6 +275,7 @@ export default function AdminProducts() {
                   setIsCreating(false);
                   setFormValues(null);
                   setImageData('');
+                  setConfirmDelete(false);
                   if (fileInput.current) fileInput.current.value = '';
                 }}
               >
@@ -231,7 +296,7 @@ export default function AdminProducts() {
             <form className="admin-product-editor" onSubmit={handleSubmit}>
               <div className="admin-editor-heading">
                 <div>
-                  <p className="admin-eyebrow">{isCreating ? 'New product' : selectedProduct.category}</p>
+                  <p className="admin-eyebrow">{isCreating ? 'New product' : formatCategoryLabel(selectedProduct.category)}</p>
                   <h2>{isCreating ? 'Add a product' : selectedProduct.name}</h2>
                 </div>
                 <span className={`badge badge-${productForm.availability}`}>
@@ -275,62 +340,82 @@ export default function AdminProducts() {
                 <small className="admin-help-text">JPEG, PNG, or WebP; maximum 5 MB. Stored in the product database.</small>
               </div>
 
-              <div className="form-group">
-                <label htmlFor="product-price">Price (₹)</label>
-                <input
-                  id="product-price"
-                  className="input-field"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={productForm.price}
-                  onChange={event => setFormValues({ ...productForm, price: event.target.value })}
-                  required
-                />
+              <div className="form-row">
+                <div className="form-group">
+                  <label htmlFor="product-price">Price (₹)</label>
+                  <input
+                    id="product-price"
+                    className="input-field"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={productForm.price}
+                    onChange={event => setFormValues({ ...productForm, price: event.target.value })}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="product-category">Category</label>
+                  <select
+                    id="product-category"
+                    className="input-field"
+                    value={productForm.category}
+                    onChange={event => setFormValues({
+                      ...productForm,
+                      category: event.target.value,
+                      customCategory: event.target.value === CUSTOM_CATEGORY_OPTION ? productForm.customCategory || '' : '',
+                    })}
+                  >
+                    {categoryOptions.map(category => (
+                      <option key={category} value={category}>{formatCategoryLabel(category)}</option>
+                    ))}
+                    <option value={CUSTOM_CATEGORY_OPTION}>+ Custom category…</option>
+                  </select>
+                </div>
               </div>
 
-              {isCreating && (
-                <>
-                  <div className="form-row">
-                    <div className="form-group">
-                      <label htmlFor="product-category">Category</label>
-                      <select
-                        id="product-category"
-                        className="input-field"
-                        value={productForm.category}
-                        onChange={event => setFormValues({ ...productForm, category: event.target.value })}
-                      >
-                        {PRODUCT_CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}
-                      </select>
-                    </div>
-                    <div className="form-group">
-                      <label htmlFor="product-unit">Unit</label>
-                      <input
-                        id="product-unit"
-                        className="input-field"
-                        type="text"
-                        maxLength="40"
-                        value={productForm.unit}
-                        onChange={event => setFormValues({ ...productForm, unit: event.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
+              {productForm.category === CUSTOM_CATEGORY_OPTION && (
+                <div className="form-group">
+                  <label htmlFor="product-custom-category">Custom category name</label>
+                  <input
+                    id="product-custom-category"
+                    className="input-field"
+                    type="text"
+                    maxLength="60"
+                    placeholder="e.g. Snacks, Frozen Foods, Organic"
+                    value={productForm.customCategory || ''}
+                    onChange={event => setFormValues({ ...productForm, customCategory: event.target.value })}
+                    required
+                  />
+                </div>
+              )}
 
-                  <div className="form-row">
-                    <div className="form-group">
-                      <label htmlFor="product-emoji">Emoji</label>
-                      <input
-                        id="product-emoji"
-                        className="input-field"
-                        type="text"
-                        maxLength="12"
-                        value={productForm.emoji}
-                        onChange={event => setFormValues({ ...productForm, emoji: event.target.value })}
-                      />
-                    </div>
+              {isCreating && (
+                <div className="form-row">
+                  <div className="form-group">
+                    <label htmlFor="product-unit">Unit</label>
+                    <input
+                      id="product-unit"
+                      className="input-field"
+                      type="text"
+                      maxLength="40"
+                      value={productForm.unit}
+                      onChange={event => setFormValues({ ...productForm, unit: event.target.value })}
+                      required
+                    />
                   </div>
-                </>
+                  <div className="form-group">
+                    <label htmlFor="product-emoji">Emoji</label>
+                    <input
+                      id="product-emoji"
+                      className="input-field"
+                      type="text"
+                      maxLength="12"
+                      value={productForm.emoji}
+                      onChange={event => setFormValues({ ...productForm, emoji: event.target.value })}
+                    />
+                  </div>
+                </div>
               )}
 
               <div className="form-group">
@@ -374,9 +459,27 @@ export default function AdminProducts() {
                 </div>
               </div>
 
-              <button className="btn btn-primary" type="submit" disabled={saving}>
-                {saving ? 'Saving…' : isCreating ? 'Add product' : 'Save product'}
-              </button>
+              <div className="admin-editor-actions">
+                <button className="btn btn-primary" type="submit" disabled={saving || deleting}>
+                  {saving ? 'Saving…' : isCreating ? 'Add product' : 'Save product'}
+                </button>
+                {!isCreating && selectedProduct && (
+                  confirmDelete ? (
+                    <div className="admin-delete-confirm">
+                      <button className="btn btn-danger" type="button" disabled={saving || deleting} onClick={handleDelete}>
+                        {deleting ? 'Deleting…' : 'Confirm delete'}
+                      </button>
+                      <button className="btn btn-outline" type="button" disabled={deleting} onClick={() => setConfirmDelete(false)}>
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button className="btn btn-danger" type="button" disabled={saving || deleting} onClick={() => setConfirmDelete(true)}>
+                      Delete product
+                    </button>
+                  )
+                )}
+              </div>
             </form>
           )}
         </div>
