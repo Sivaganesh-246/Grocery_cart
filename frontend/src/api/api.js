@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const api = axios.create({ baseURL: '/api' });
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+const api = axios.create({ baseURL: API_BASE_URL });
 
 api.interceptors.request.use(config => {
   const token = localStorage.getItem('adminToken');
@@ -14,7 +15,7 @@ export const identifyCustomer = (name, phone) => api.post('/customers/identify',
 // ── Products ──────────────────────────────────────────────
 export const getProducts  = (params) => api.get('/products', { params });
 export const getProduct   = (id)     => api.get(`/products/${id}`);
-export const getProductImageUrl = (id) => `/api/products/${encodeURIComponent(id)}/image`;
+export const getProductImageUrl = (id) => `${API_BASE_URL}/products/${encodeURIComponent(id)}/image`;
 export const createProduct= (data)   => api.post('/products', data);
 export const updateProduct= (id,data)=> api.put(`/products/${id}`, data);
 export const deleteProduct= (id)     => api.delete(`/products/${id}`);

@@ -1,7 +1,10 @@
+const dns = require('dns');
 const mongoose = require('mongoose');
 
 const COLLECTION_NAME = 'grocery_cart';
 const CUSTOMER_COLLECTION_NAME = 'customers';
+const LOOPBACK_DNS_SERVERS = new Set(['127.0.0.1', '::1']);
+const FALLBACK_DNS_SERVERS = ['8.8.8.8', '1.1.1.1'];
 const atlasConnection = mongoose.createConnection();
 
 const databases = {
@@ -28,6 +31,12 @@ async function ensureCollection(connection, collectionName) {
 async function connectDatabases(uri) {
   if (!uri || uri.includes('<') || uri.includes('>')) {
     throw new Error('Set MONGODB_URI in backend/.env to your MongoDB Atlas connection string.');
+  }
+
+  // Node's c-ares resolver falls back to 127.0.0.1 on some Windows setups, breaking mongodb+srv lookups.
+  const dnsServers = dns.getServers();
+  if (dnsServers.length === 0 || dnsServers.every(server => LOOPBACK_DNS_SERVERS.has(server))) {
+    dns.setServers(FALLBACK_DNS_SERVERS);
   }
 
   await atlasConnection.openUri(uri);
