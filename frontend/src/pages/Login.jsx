@@ -22,10 +22,19 @@ export default function Login() {
     setGuestLoading(true);
     try {
       const { data } = await identifyCustomer(guestName.trim(), guestPhone.trim());
-      login({ customerId: data.customerId, name: data.name, phone: data.phone, type: 'guest' });
+      login({
+        customerId: data.customerId,
+        name: data.name,
+        phone: data.phone,
+        type: 'guest',
+        cart: data.cart || [],
+      });
+      const restoredCount = Array.isArray(data.cart) ? data.cart.length : 0;
       toast.success(
         data.returning
-          ? `Welcome back, ${data.name}! Signed in with your saved profile (${data.customerId}).`
+          ? restoredCount > 0
+            ? `Welcome back, ${data.name}! Restored ${restoredCount} saved cart item${restoredCount === 1 ? '' : 's'}.`
+            : `Welcome back, ${data.name}! Signed in with your saved profile (${data.customerId}).`
           : `Welcome, ${data.name}! Your profile is saved (${data.customerId}).`,
       );
       navigate('/products');

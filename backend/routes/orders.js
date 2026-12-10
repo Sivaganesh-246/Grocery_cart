@@ -88,6 +88,10 @@ router.post('/', async (req, res) => {
         editTokenHash,
       });
       savedOrder = await order.save({ session });
+      await Customer.updateOne(
+        { customerId: customer.customerId },
+        { $set: { cart: [] } },
+      ).session(session);
     });
 
     const response = savedOrder.toObject();

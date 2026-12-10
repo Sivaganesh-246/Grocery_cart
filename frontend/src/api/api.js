@@ -11,6 +11,7 @@ api.interceptors.request.use(config => {
 
 export const adminLogin = (username, password) => api.post('/admin/login', { username, password });
 export const identifyCustomer = (name, phone) => api.post('/customers/identify', { name, phone });
+export const saveCustomerCart = (customerId, items) => api.put(`/customers/${encodeURIComponent(customerId)}/cart`, { items });
 
 // ── Products ──────────────────────────────────────────────
 export const getProducts  = (params) => api.get('/products', { params });
